@@ -197,7 +197,7 @@ export function usePlanSync({
     setActiveId(null);
     skipNextSave.current = true;
     dispatch({ type: "load", state: suggested });
-    setNotice("Signed out. Your plans are still in your account — sign in to get them back.");
+    setNotice("Signed out. Your plans are still in your account. Sign in to get them back.");
   }, [dispatch, suggested]);
 
   return {

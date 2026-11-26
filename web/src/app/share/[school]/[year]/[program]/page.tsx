@@ -12,7 +12,7 @@ export async function generateStaticParams() {
 }
 
 export const metadata: Metadata = {
-  title: "Shared degree plan — Plotted",
+  title: "Shared degree plan · Plotted",
   description: "A read-only degree plan shared from Plotted.",
   // Plans live in the link itself; keep shared pages out of search results.
   robots: { index: false, follow: false },

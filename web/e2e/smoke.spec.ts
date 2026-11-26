@@ -25,7 +25,7 @@ test("pick a major, fill a slot, and the plan survives a reload", async ({ page 
   await visibleChip(page, /^C S 373 /).click();
   await page.getByRole("button", { name: "Remove", exact: true }).locator("visible=true").click();
   // C S 373 was picked for a placeholder, so removing it gives the placeholder back.
-  await expect(page.getByRole("status").filter({ hasText: "Removed C S 373 — its placeholder is back." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Removed C S 373; its placeholder is back." })).toBeVisible();
   await expect(visibleChip(page, /^Placeholder: Upper-division C S/)).toBeVisible();
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(visibleChip(page, /^C S 373 /)).toBeVisible();
@@ -83,7 +83,7 @@ test("start empty, then share a read-only link that opens elsewhere", async ({ p
   const other = await context.browser()!.newContext();
   const viewer = await other.newPage();
   await viewer.goto(String(url));
-  await expect(viewer.getByText(/Shared plan — read-only/)).toBeVisible();
+  await expect(viewer.getByText(/Shared plan, read-only/)).toBeVisible();
   await expect(viewer.getByRole("button", { name: "Copy into my plan" })).toBeVisible();
   await expect(viewer.getByRole("button", { name: /＋ Course/ })).toHaveCount(0);
   expect(await viewer.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("plotted:plan:")))).toEqual([]);

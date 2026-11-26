@@ -7,11 +7,11 @@ export const STATUS: Record<Status, { glyph: string; word: string; cls: string; 
     glyph: "◌",
     word: "Planned",
     cls: "text-ink-soft",
-    hint: "Covered only by placeholders — pick real courses to make it Met",
+    hint: "Covered only by placeholders. Pick real courses to make it Met",
   },
   partial: { glyph: "◐", word: "Partial", cls: "text-alert-text", hint: "Some of it is covered" },
   unmet: { glyph: "✕", word: "Missing", cls: "text-alert-text", hint: "Nothing in your plan covers this yet" },
-  manual: { glyph: "?", word: "Check", cls: "text-ink-soft", hint: "Plotted can't check this one — confirm with your advisor" },
+  manual: { glyph: "?", word: "Check", cls: "text-ink-soft", hint: "Plotted can't check this one. Confirm with your advisor" },
 };
 
 export function StatusMark({

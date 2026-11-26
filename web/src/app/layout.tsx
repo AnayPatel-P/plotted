@@ -15,7 +15,7 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Plotted — plan your degree",
+  title: "Plotted: plan your degree",
   description: "Plan your whole degree, semester by semester, against your school's real requirements.",
 };
 

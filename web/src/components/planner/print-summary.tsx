@@ -41,13 +41,13 @@ export function PrintSummary({
               <span className="font-bold">
                 {s.glyph} {a.label}
               </span>{" "}
-              — {s.word}
+              · {s.word}
               {a.result.hours ? ` (${a.result.hours.planned}/${a.result.hours.required} hrs)` : ""}
               {open.length > 0 && (
                 <ul className="list-disc pl-5">
                   {open.slice(0, 6).map((r) => (
                     <li key={r.id}>
-                      {r.label} — {STATUS[r.status].word}
+                      {r.label} · {STATUS[r.status].word}
                       {r.hours ? ` (${r.hours.planned}/${r.hours.required} hrs)` : ""}
                     </li>
                   ))}
@@ -76,7 +76,7 @@ export function PrintSummary({
         </>
       )}
       <p className="mt-3 border-t border-rule pt-1 text-[8pt] text-ink-soft">
-        Made with Plotted from the {schoolName} {program.catalogYear} catalog ({program.sourceUrl}){today ? ` on ${today}` : ""}. Not an official degree audit — confirm with your advisor and your school&apos;s audit tool.
+        Made with Plotted from the {schoolName} {program.catalogYear} catalog ({program.sourceUrl}){today ? ` on ${today}` : ""}. Not an official degree audit. Confirm with your advisor and your school&apos;s audit tool.
         Some rules aren&apos;t checked automatically: {program.reviewNotes.length} noted in the app.
       </p>
     </section>

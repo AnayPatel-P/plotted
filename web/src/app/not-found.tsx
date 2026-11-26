@@ -6,7 +6,7 @@ export default function NotFound() {
       <p className="font-mono text-caption text-ink-soft uppercase">404</p>
       <h1 className="wordmark mt-2 text-5xl leading-none">Off the map</h1>
       <p className="mt-4 text-title-sm">
-        That page isn&apos;t in Plotted — maybe the major isn&apos;t supported yet, or the link was cut off.
+        That page isn&apos;t in Plotted. Maybe the major isn&apos;t supported yet, or the link was cut off.
       </p>
       <Link
         href="/"

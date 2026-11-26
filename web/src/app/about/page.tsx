@@ -3,7 +3,7 @@ import Link from "next/link";
 import { listPrograms } from "@/lib/catalog";
 
 export const metadata: Metadata = {
-  title: "About & FAQ — Plotted",
+  title: "About & FAQ · Plotted",
   description: "How Plotted checks your degree plan, what it doesn't check, and what it stores.",
 };
 
@@ -42,7 +42,7 @@ const faq: { q: string; a: React.ReactNode }[] = [
     q: "What does “no slack” mean?",
     a: (
       <>
-        The course starts or sits on a prerequisite chain that needs every remaining semester. Taking it later — or failing it —
+        The course starts or sits on a prerequisite chain that needs every remaining semester. Taking it later, or failing it,
         pushes your graduation back. Tap any course to see what it builds on and leads to.
       </>
     ),
@@ -62,8 +62,8 @@ const faq: { q: string; a: React.ReactNode }[] = [
     q: "Do you track me?",
     a: (
       <>
-        Plotted counts a few anonymous events (a plan was started, a share link was made) with a random ID kept in your browser
-        — no name, email, IP address or plan contents — so we can tell whether it&apos;s useful. No ads, no third-party
+        Plotted counts a few anonymous events (a plan was started, a share link was made) with a random ID kept in your browser.
+        We never collect your name, email, IP address or plan contents. The counts only show whether Plotted is useful. No ads, no third-party
         trackers, no cookies for tracking.
       </>
     ),
@@ -72,7 +72,7 @@ const faq: { q: string; a: React.ReactNode }[] = [
     q: "My major or school isn't here.",
     a: (
       <>
-        Plotted launched with three majors so each one could be checked carefully against the catalog. More are coming — each
+        Plotted launched with three majors so each one could be checked carefully against the catalog. More are coming, and each
         new major is reviewed by hand before it goes live.
       </>
     ),
@@ -98,7 +98,7 @@ export default async function About() {
       </Link>
       <h1 className="mt-4 text-[clamp(2rem,6vw,3.5rem)] leading-none font-extrabold tracking-[-0.04em]">About &amp; FAQ</h1>
       <p className="mt-4 text-title-sm leading-snug">
-        Plotted lays out your whole degree semester by semester and checks it, live, against your school&apos;s real catalog — so
+        Plotted lays out your whole degree semester by semester and checks it, live, against your school&apos;s real catalog, so
         you can see what&apos;s left, what&apos;s blocked, and what would delay graduation before you register.
       </p>
 
@@ -107,7 +107,7 @@ export default async function About() {
         <ul className="mt-2 space-y-1 text-body">
           {editions.map((e) => (
             <li key={e.school}>
-              <span className="font-semibold">{e.schoolName}</span> — <span className="font-mono">{e.year}</span> catalog:{" "}
+              <span className="font-semibold">{e.schoolName}</span>, <span className="font-mono">{e.year}</span> catalog:{" "}
               {programs
                 .filter((p) => p.school === e.school)
                 .map((p) => p.name)

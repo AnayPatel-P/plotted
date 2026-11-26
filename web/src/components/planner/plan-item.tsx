@@ -202,7 +202,7 @@ export function StopCard(
             ? `could move ${props.routeSummary.slack} semester${props.routeSummary.slack === 1 ? "" : "s"} later without delaying graduation`
             : props.routeSummary.slack === 0
               ? props.routeSummary.unlocks.length
-                ? "no slack — taking it later delays graduation"
+                ? "no slack: taking it later delays graduation"
                 : "in your final stretch"
               : "already too late for the courses after it"}
         </p>

@@ -213,7 +213,7 @@ function SearchBody({
                         </span>
                       ))}
                       {already && <span className="rounded border border-rule px-1">Already in plan</span>}
-                      {inPlan && !already && <span className="rounded border border-rule px-1">In your plan — moves to credit</span>}
+                      {inPlan && !already && <span className="rounded border border-rule px-1">In your plan, moves to credit</span>}
                     </span>
                   </button>
                 </li>

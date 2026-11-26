@@ -382,7 +382,7 @@ export function Planner({ program, courses, school, year, schoolName, mode = "ed
     setSelected(null);
     dispatch({ type: "reset", terms: to === "suggested" ? program.suggestedPlan : clearedTerms(program, courses, state) });
     undoable(
-      to === "suggested" ? "Started over from the suggested plan." : "Cleared your courses — each semester shows what it needs.",
+      to === "suggested" ? "Started over from the suggested plan." : "Cleared your courses. Each semester shows what it needs.",
       before,
     );
   };
@@ -465,7 +465,7 @@ export function Planner({ program, courses, school, year, schoolName, mode = "ed
     dispatch({ type: "remove", itemId: item.id });
     setSelected(null);
     undoable(
-      item.kind === "course" ? `Removed ${item.code}${item.placeholder ? " — its placeholder is back" : ""}.` : `Removed ${item.label}.`,
+      item.kind === "course" ? `Removed ${item.code}${item.placeholder ? "; its placeholder is back" : ""}.` : `Removed ${item.label}.`,
       before,
     );
   };
@@ -739,7 +739,7 @@ export function Planner({ program, courses, school, year, schoolName, mode = "ed
           </Link>{" "}
           <span aria-live="polite" className="print:hidden">
             {viewOnly
-              ? "Shared plan — read-only. Copy it to make it yours."
+              ? "Shared plan, read-only. Copy it to make it yours."
               : sync.status === "synced"
                 ? "Synced to your account."
                 : sync.status === "saving"
@@ -747,7 +747,7 @@ export function Planner({ program, courses, school, year, schoolName, mode = "ed
                   : sync.status === "connecting"
                     ? "Connecting to your account…"
                     : sync.status === "error"
-                      ? "Couldn't reach your account — saved in this browser for now."
+                      ? "Couldn't reach your account. Saved in this browser for now."
                       : savedAt
                         ? "Saved in this browser."
                         : ""}
