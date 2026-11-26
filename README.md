@@ -3,6 +3,12 @@
 Plan your degree semester by semester against your school's real catalog requirements.
 Starting with UT Austin (Math BS, CS BS) and Texas A&M (Data Engineering BS).
 
+Live at https://plotted-cyan.vercel.app
+
+![A Texas A&M Data Engineering plan in Plotted: each semester is a column and each requirement area is a colored line through the courses that count toward it](docs/img/plotted-route-map.webp)
+
+17,275 courses scraped (12,176 UT Austin, 5,099 Texas A&M) · 3 degree programs · 97 tests · Lighthouse 100 for performance, accessibility, best practices and SEO (mobile, landing and UT CS plan pages)
+
 > Not an official degree audit. Always confirm with your school's audit tool and advisor.
 
 ## Layout
@@ -57,15 +63,15 @@ Pages are cached in `scraper/.cache/` (git-ignored), so re-runs are fast and don
 2. It parses each program page: the Plan of Study grid becomes the suggested plan; requirement tables become rule trees.
 3. Anything it can't express is listed in `data/.../review.md`. A person fixes those in `overrides/<program>.yaml` and re-runs `npm run data` until the program's review list is empty.
 4. `npm run validate` and `npm test` check the result against hand-worked sample plans.
-5. `offerings.json` (v2) records which recent semesters each course ran in — UT from the public HB 2504 "Syllabi & CVs" listing, Texas A&M from the Registrar's grade-distribution reports — as a pattern with a confidence level.
+5. `offerings.json` (v2) records which recent semesters each course ran in (UT from the public HB 2504 "Syllabi & CVs" listing, Texas A&M from the Registrar's grade-distribution reports), stored as a pattern with a confidence level.
 
 ### Override file fields
 
 | Field | Use |
 |-------|-----|
 | `areas` | Requirement areas in order. `from: <table>` uses a parsed table (`replace: {ruleId: rule}` swaps rules); `rule:` hand-writes one; `include: core.yaml` reuses a shared area. `exclusive: false` lets courses also count elsewhere (core, total hours). |
-| `planSlots` | `{text in slot label: filter}` — which courses can fill a placeholder in the suggested plan |
-| `planReplace` | `{planItemId: item}` — fix a catalog plan item (e.g. a duplicated course) |
+| `planSlots` | `{text in slot label: filter}`: which courses can fill a placeholder in the suggested plan |
+| `planReplace` | `{planItemId: item}`: fix a catalog plan item (e.g. a duplicated course) |
 | `planNotes` | Plan rows without hours that are intentionally ignored |
 | `knownMissing` | Courses the program page names that aren't in the course catalog (kept as alternatives) |
 | `notes` | Shown to students under "Not checked automatically" |
