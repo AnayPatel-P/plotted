@@ -46,13 +46,14 @@ export default async function Home() {
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-10 pb-16 sm:px-6">
       <header className="mb-12 grid items-end gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)]">
         <div>
-          <p className="font-mono text-label text-ink-soft uppercase">Degree planner · UT Austin · Texas A&amp;M</p>
-          <h1 className="wordmark mt-3 text-display">Plotted</h1>
+          <h1 className="wordmark text-display">Plotted</h1>
           <p className="mt-5 max-w-xl text-[clamp(1.1rem,2.4vw,1.5rem)] leading-snug font-semibold">
             Your degree as a route map: every semester a station, every requirement a line, checked live against your
             school&apos;s real catalog.
           </p>
-          <p className="mt-3 font-mono text-caption text-ink-soft">Free · no sign-up · plans stay in your browser</p>
+          <p className="mt-3 font-mono text-caption text-ink-soft">
+            UT Austin and Texas A&amp;M · free · no sign-up · plans stay in your browser
+          </p>
         </div>
         <RouteMap />
       </header>
@@ -60,7 +61,7 @@ export default async function Home() {
       <Picker programs={programs} />
 
       <footer className="mt-16 border-t border-rule pt-4 text-caption text-ink-soft">
-        Plotted reads each school&apos;s public catalog. It isn&apos;t an official degree audit — check your plan with your advisor
+        Plotted reads each school&apos;s public catalog. It isn&apos;t an official degree audit, so check your plan with your advisor
         and your school&apos;s audit tool.{" "}
         <Link href="/about" className="font-semibold text-ink underline underline-offset-2">
           About &amp; FAQ
