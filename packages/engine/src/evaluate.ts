@@ -396,6 +396,63 @@ export function openRequirementCodes(program: Program, ev: Evaluation): Set<stri
   return out;
 }
 
+/**
+ * Whether every open requirement could be closed just by choosing courses for
+ * placeholder slots already in the plan (no new hours). The catalog's suggested
+ * plans leave requirements like "one science sequence" to slots such as
+ * "Natural Science (030)" or "Free Elective", so they evaluate as open even
+ * though the plan has room for them. Greedy: each needed course claims one
+ * distinct slot, narrowest slots first.
+ */
+export function openGapsFitSlots(program: Program, courses: Map<string, Course>, terms: Term[], ev: Evaluation): boolean {
+  const results = new Map<string, RuleResult>();
+  ev.areas.forEach((a) => walkResults(a.result, (r) => results.set(r.id, r)));
+  const breadth = (f: CourseFilter) => (f.any ? 1e6 : (f.core?.length ?? 0) * 100 + (f.codes?.length ?? 0));
+  let free = terms
+    .flatMap((t) => t.items.flatMap((i) => (i.kind === "slot" ? [i] : [])))
+    .sort((a, b) => breadth(a.filter) - breadth(b.filter));
+  const claim = (fits: (slot: CourseFilter) => boolean) => {
+    const slot = free.find((s) => fits(s.filter));
+    if (slot) free = free.filter((s) => s !== slot);
+    return slot?.credits ?? 0;
+  };
+  const done = (id: string) => ["met", "planned", "manual"].includes(results.get(id)?.status ?? "met");
+  const fill = (rule: Rule): boolean => {
+    if (done(rule.id)) return true;
+    switch (rule.type) {
+      case "course": {
+        const options = [rule.code, ...(rule.alternatives ?? [])].flatMap((c) => courses.get(c) ?? []);
+        return claim((s) => !!s.any || options.some((c) => courseMatches(c, s))) > 0;
+      }
+      case "credits": {
+        const options = [...courses.values()].filter((c) => courseMatches(c, rule.filter));
+        let need = rule.hours - (results.get(rule.id)?.hours?.planned ?? 0);
+        while (need > 0) {
+          const got = claim((s) => !!s.any || options.some((c) => courseMatches(c, s)));
+          if (!got) return false;
+          need -= got;
+        }
+        return true;
+      }
+      case "allOf":
+        return rule.rules.every(fill);
+      case "nOf": {
+        let need = rule.n - rule.rules.filter((c) => done(c.id)).length;
+        for (const child of rule.rules) {
+          if (need <= 0 || done(child.id)) continue;
+          const before = free;
+          if (fill(child)) need--;
+          else free = before;
+        }
+        return need <= 0;
+      }
+      default:
+        return true;
+    }
+  };
+  return program.areas.every((a) => fill(a.rule));
+}
+
 export interface Improvement {
   label: string;
   /** "met" = the change completes it; otherwise it moves it closer. */

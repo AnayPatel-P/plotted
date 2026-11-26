@@ -1,4 +1,4 @@
-import { analyzeSchedule, evaluate, type Program, type Term, termCalendar } from "@plotted/engine";
+import { analyzeSchedule, evaluate, openGapsFitSlots, type Program, type Term, termCalendar } from "@plotted/engine";
 import { describe, expect, it } from "vitest";
 import { loadProgram } from "../../../packages/engine/scripts/load";
 import { answerFor } from "./answer";
@@ -10,16 +10,29 @@ function answer(program: Program, courses: Parameters<typeof evaluate>[1], terms
   const cal = termCalendar(terms, start, new Date(2025, 7, 20)); // first week of Fall 2025
   const s = analyzeSchedule(terms, courses);
   const last = terms[s.lastTerm];
-  return answerFor({ ev, delays: s.delays, finish: last ? (cal.get(last.id)?.realLabel ?? last.label) : null, itemCount: items(terms) });
+  const slots = terms.reduce((n, t) => n + t.items.filter((i) => i.kind === "slot").length, 0);
+  const toPick = openGapsFitSlots(program, courses, terms, ev) ? slots : undefined;
+  return answerFor({ ev, delays: s.delays, finish: last ? (cal.get(last.id)?.realLabel ?? last.label) : null, itemCount: items(terms), toPick });
 }
 
 describe("answer line on real plans", () => {
-  it("UT CS catalog plan: names the requirements the catalog leaves open", () => {
+  it("UT CS catalog plan: gaps its placeholders can cover read as courses to pick, not an alert", () => {
     const { program, courses } = loadProgram("ut-austin", "2026-28", "ut-cs-bs");
     const a = answer(program, courses, program.suggestedPlan, "Fall 2025");
-    expect(a.tone).toBe("attention");
-    expect(a.headline).toBe("3 requirements still open");
+    expect(a.tone).toBe("planned");
+    expect(a.headline).toBe("24 courses left to pick");
+    expect(a.open).toHaveLength(3);
+    expect(a.detail).toContain("One natural science sequence");
     expect(a.detail).toContain("last semester Spring 2029");
+  });
+
+  it("UT CS catalog plan without its placeholders: the same gaps stay an alert", () => {
+    const { program, courses } = loadProgram("ut-austin", "2026-28", "ut-cs-bs");
+    const noSlots = program.suggestedPlan.map((t) => ({ ...t, items: t.items.filter((i) => i.kind === "course") }));
+    const a = answer(program, courses, noSlots, "Fall 2025");
+    expect(a.tone).toBe("attention");
+    expect(a.headline).toMatch(/requirements still open$/);
+    expect(a.toPick).toBeUndefined();
   });
 
   it("TAMU: moving MATH 151 to spring says graduation slips, with the chain", () => {

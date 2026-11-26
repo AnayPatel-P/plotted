@@ -17,6 +17,8 @@ export interface Answer {
   open: RuleResult[];
   /** Course item to highlight when the student asks to see the problem. */
   focusItemId?: string;
+  /** Set when the only gaps are courses still to pick for placeholder slots. */
+  toPick?: number;
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -53,12 +55,15 @@ export function answerFor({
   delays,
   finish,
   itemCount,
+  toPick,
 }: {
   ev: Evaluation;
   delays: DelayWarning[];
   /** "Spring 2029" or "Year 4 · Spring". */
   finish: string | null;
   itemCount: number;
+  /** Placeholder slots in the plan, when picking courses for them would close every open requirement. */
+  toPick?: number;
 }): Answer {
   const open = openRules(ev);
   const issues: PrereqIssue[] = ev.prereqIssues;
@@ -103,14 +108,24 @@ export function answerFor({
     };
   }
   if (open.length) {
+    const names = `${open
+      .slice(0, 2)
+      .map((r) => r.label)
+      .join(" · ")}${open.length > 2 ? ` · +${open.length - 2} more` : ""}${finish ? ` · last semester ${finish}` : ""}.`;
+    if (toPick)
+      return {
+        tone: "planned",
+        glyph: "◌",
+        headline: `${plural(toPick, "course")} left to pick`,
+        detail: `Choose them to cover ${names}`,
+        open,
+        toPick,
+      };
     return {
       tone: "attention",
       glyph: "◐",
       headline: `${plural(open.length, "requirement")} still open`,
-      detail: `${open
-        .slice(0, 2)
-        .map((r) => r.label)
-        .join(" · ")}${open.length > 2 ? ` · +${open.length - 2} more` : ""}${finish ? ` · last semester ${finish}` : ""}.`,
+      detail: names,
       open,
     };
   }
@@ -120,7 +135,7 @@ export function answerFor({
       tone: "planned",
       glyph: "◌",
       headline: `On track for ${finish ?? "graduation"}`,
-      detail: `Every requirement is covered — ${plural(planned, "placeholder")} still need a real course${confirm}.`,
+      detail: `Every requirement is covered, but ${plural(planned, "placeholder")} still need a real course${confirm}.`,
       open,
     };
   }

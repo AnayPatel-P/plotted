@@ -25,6 +25,7 @@ import {
   routeOf,
   type Status,
   type Term,
+  openGapsFitSlots,
   requirementSkeleton,
 } from "@plotted/engine";
 import Link from "next/link";
@@ -82,6 +83,7 @@ function statusWord(a: Answer, delays: number, issues: number): string {
   if (delays) return "DELAYED";
   if (issues) return `${issues} ALERT${issues === 1 ? "" : "S"}`;
   if (a.tone === "attention") return `${a.open.length} OPEN`;
+  if (a.toPick) return `${a.toPick} TO PICK`;
   return a.tone === "planned" ? "PLANNED" : "ON TIME";
 }
 
@@ -271,8 +273,11 @@ export function Planner({ program, courses, school, year, schoolName, mode = "ed
         delays: schedule.delays,
         finish: gradTerm ? (calendar.get(gradTerm.id)?.realLabel ?? gradTerm.label) : null,
         itemCount: state.terms.reduce((n, t) => n + (t.kind === "credit" ? 0 : t.items.length), 0),
+        toPick: openGapsFitSlots(program, courseMap, state.terms, ev)
+          ? state.terms.reduce((n, t) => n + t.items.filter((i) => i.kind === "slot").length, 0)
+          : undefined,
       }),
-    [ev, schedule.delays, gradTerm, calendar, state.terms],
+    [ev, schedule.delays, gradTerm, calendar, state.terms, program, courseMap],
   );
   const route = useMemo(() => (selected ? routeOf(selected, edges) : null), [selected, edges]);
 
@@ -922,7 +927,7 @@ export function Planner({ program, courses, school, year, schoolName, mode = "ed
           <span className="flex items-center gap-2 font-mono text-caption">
             {metCount}/{checked.length} met
             {issueCount > 0 && <span className="font-bold text-alert-text">✕ {issueCount} prereq</span>}
-            <StatusMark status={metCount === checked.length ? "met" : "partial"} />
+            <StatusMark status={metCount === checked.length ? "met" : answer.tone === "attention" ? "partial" : "planned"} />
           </span>
         </button>
       </div>
