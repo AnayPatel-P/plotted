@@ -35,6 +35,7 @@ import { track, trackPlanOpened } from "@/lib/analytics";
 import { type Answer, answerFor } from "@/lib/answer";
 import { signInWithGoogle } from "@/lib/cloud";
 import { encodePlan } from "@/lib/share-codec";
+import { useFill } from "@/lib/use-fill";
 import {
   CREDIT_LABEL,
   CREDIT_TERM_ID,
@@ -150,10 +151,10 @@ export function Planner({ program, courses, school, year, schoolName, mode = "ed
   // One toast at a time. Destructive actions happen at once and offer Undo instead of asking first.
   const [toast, setToast] = useState<{ msg: string; undo?: () => void } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const flash = useCallback((msg: string, undo?: () => void) => {
+  const flash = useCallback((msg: string, undo?: () => void, long = false) => {
     clearTimeout(toastTimer.current);
     setToast({ msg, undo });
-    toastTimer.current = setTimeout(() => setToast(null), undo ? 8000 : 3500);
+    toastTimer.current = setTimeout(() => setToast(null), undo || long ? 8000 : 3500);
   }, []);
   const undoable = useCallback(
     (msg: string, before: PlanState) =>
@@ -377,6 +378,44 @@ export function Planner({ program, courses, school, year, schoolName, mode = "ed
     [dialog],
   );
 
+  // Fill remaining semesters: an optimizer in a Web Worker adds courses and placeholders.
+  const runFill = useFill(`/api/fill-pack/${school}/${year}/${program.id}`, !viewOnly);
+  const [filling, setFilling] = useState(false);
+  const [cap, setCap] = useState(17);
+  const [suggested, setSuggested] = useState<Set<string>>(new Set());
+  const fillMenu = useRef<HTMLDetailsElement>(null);
+  const latest = useRef(state);
+  useEffect(() => {
+    latest.current = state;
+  }, [state]);
+  const fill = async () => {
+    if (filling) return;
+    const before = state;
+    setFilling(true);
+    const res = await runFill(program, [...courseMap.values()], before.terms, cap, changeableFrom);
+    setFilling(false);
+    if (res.status === "error") return flash("Couldn't load the planner's solver. Check your connection and try again.", undefined, true);
+    if (res.status === "infeasible") return flash(res.reason, undefined, true);
+    if (res.status !== "filled") return;
+    if (latest.current !== before) return flash("Your plan changed while filling. Try again.");
+    if (fillMenu.current) fillMenu.current.open = false;
+    if (!res.added.length) return flash("Nothing to fill: every requirement already has a spot.");
+    track("plan_filled", { school, programId: program.id, valueMs: res.ms });
+    setSelected(null);
+    dispatch({ type: "load", state: { ...before, terms: res.terms, extraCourses: [...before.extraCourses, ...res.extra] } });
+    setSuggested(new Set(res.added));
+    const added = new Set(res.added);
+    const items = res.terms.flatMap((t) => t.items.filter((i) => added.has(i.id)));
+    const n = items.filter((i) => i.kind === "course").length;
+    const k = items.length - n;
+    const parts = [n && `${n} course${n === 1 ? "" : "s"}`, k && `${k} placeholder${k === 1 ? "" : "s"}`].filter(Boolean);
+    flash(`Filled your remaining semesters: added ${parts.join(" and ")}.`, () => {
+      dispatch({ type: "load", state: before });
+      setSuggested(new Set());
+      flash("Restored.");
+    });
+  };
+
   const reset = (to: "suggested" | "empty") => {
     const before = state;
     setSelected(null);
@@ -547,6 +586,34 @@ export function Planner({ program, courses, school, year, schoolName, mode = "ed
                 >
                   Sign in to sync
                 </button>
+              )}
+              {!viewOnly && (
+                <details ref={fillMenu} className="relative">
+                  <summary className="btn cursor-pointer list-none text-body-sm">Fill remaining ▾</summary>
+                  <div className="menu absolute left-0 z-40 mt-2 w-72 max-w-[calc(100vw-32px)] p-3 text-body-sm sm:right-0 sm:left-auto">
+                    <p className="text-ink-soft">
+                      Adds courses and placeholders so every requirement has a spot. Courses you placed stay put.
+                    </p>
+                    <label className="mt-3 flex items-center gap-2">
+                      Up to
+                      <select
+                        value={cap}
+                        onChange={(e) => setCap(Number(e.target.value))}
+                        className="rounded-full border-[1.5px] border-ink bg-card px-2 py-0.5 font-mono text-caption"
+                      >
+                        {[12, 13, 14, 15, 16, 17, 18].map((h) => (
+                          <option key={h} value={h}>
+                            {h}
+                          </option>
+                        ))}
+                      </select>
+                      hours a semester
+                    </label>
+                    <button type="button" onClick={fill} disabled={filling} aria-busy={filling} className="btn btn-primary mt-3 w-full justify-center">
+                      {filling ? "Filling…" : "Fill my remaining semesters"}
+                    </button>
+                  </div>
+                </details>
               )}
               <details className={`relative ${viewOnly ? "hidden" : ""}`}>
                 <summary className="btn cursor-pointer list-none text-body-sm">
@@ -846,6 +913,7 @@ export function Planner({ program, courses, school, year, schoolName, mode = "ed
                     delay={delayByItem.get(item.id)}
                     route={roleOf(item.id)}
                     highlighted={highlighted.has(item.id)}
+                    suggested={suggested.has(item.id)}
                     selected={selected === item.id}
                     terms={state.terms}
                     termId={term.id}

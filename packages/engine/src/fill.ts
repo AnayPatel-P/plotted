@@ -25,6 +25,8 @@ export interface FillOptions {
   /** Terms before this index can't change (completed). Credit terms never change. Default 0. */
   firstChangeable?: number;
   offerings?: Offerings | null;
+  /** Credit rules too broad to list courses for (from `fillPack`). Default: counted from `courses`. */
+  broad?: readonly string[];
 }
 
 export type FillResult = { status: "filled"; terms: Term[]; added: string[] } | { status: "infeasible"; reason: string };
@@ -40,56 +42,26 @@ const leaves = (p: Prereq): string[] =>
 
 const seasonOf = (t: Term) => t.label.match(/Spring|Summer|Fall/)?.[0]?.toLowerCase() ?? null;
 
-export function fillRemaining(highs: Highs, program: Program, courses: Map<string, Course>, terms: Term[], options: FillOptions = {}): FillResult {
-  const built = build(program, courses, terms, options, new Set());
-  const res = highs.solve(built.lp, { output_flag: false, time_limit: 20 });
-  if (res.Status === "Optimal") return built.decode((v) => res.Columns[v]?.Primal ?? 0);
-  return { status: "infeasible", reason: explain(highs, program, courses, terms, options) };
-}
-
-/** Find what doesn't fit by dropping one requirement area at a time. */
-function explain(highs: Highs, program: Program, courses: Map<string, Course>, terms: Term[], options: FillOptions): string {
-  for (const a of program.areas) {
-    const { lp } = build(program, courses, terms, options, new Set([a.id]));
-    if (highs.solve(lp, { output_flag: false, time_limit: 20 }).Status === "Optimal")
-      return `${a.label} doesn't fit in the semesters left at ${options.cap ?? 17} hours each. Add a semester or raise the load.`;
-  }
-  return `The degree doesn't fit in the semesters left at ${options.cap ?? 17} hours each. Add a semester or raise the load.`;
-}
-
-function build(program: Program, courses: Map<string, Course>, terms: Term[], options: FillOptions, skipAreas: Set<string>) {
-  const cap = options.cap ?? 17;
-  const first = options.firstChangeable ?? 0;
-  const T = terms.length;
-  const changeable = terms.map((t, i) => i >= first && t.kind !== "credit");
-  const all = [...courses.values()];
-
-  /* rules */
+const flatten = (program: Program): Flat[] => {
   const flat: Flat[] = [];
   const walk = (r: Rule, area: string, exclusive: boolean) => {
     flat.push({ rule: r, area, exclusive });
     if (r.type === "allOf" || r.type === "nOf") r.rules.forEach((c) => walk(c, area, exclusive));
   };
   for (const a of program.areas) walk(a.rule, a.id, a.exclusive);
+  return flat;
+};
 
-  /* what stays put: every course item, and placeholders in terms that can't change */
-  const fixedCourse = new Map<string, number>(); // code -> term index
-  const fixedSlots: { slot: PlanSlot; term: number }[] = [];
-  terms.forEach((t, i) => {
-    for (const item of t.items) {
-      if (item.kind === "course") fixedCourse.set(item.code, i);
-      else if (!changeable[i]) fixedSlots.push({ slot: item, term: i });
-    }
-  });
-
-  /* candidates */
-  const cand = new Set<string>([...fixedCourse.keys()].filter((c) => courses.has(c)));
-  const broad = new Set<string>();
+/** Courses the fill may place (with their prerequisite closure), and credit rules too broad to list. */
+function candidates(program: Program, courses: Map<string, Course>, flat: Flat[], fixed: Iterable<string>, broadIds?: readonly string[]) {
+  const all = [...courses.values()];
+  const cand = new Set<string>([...fixed].filter((c) => courses.has(c)));
+  const broad = new Set<string>(broadIds ?? []);
   for (const { rule } of flat) {
     if (rule.type === "course") [rule.code, ...(rule.alternatives ?? [])].forEach((c) => courses.has(c) && cand.add(c));
-    if (rule.type === "credits") {
+    if (rule.type === "credits" && !broad.has(rule.id)) {
       const m = all.filter((c) => courseMatches(c, rule.filter));
-      if (m.length <= NARROW) m.forEach((c) => cand.add(c.code));
+      if (broadIds || m.length <= NARROW) m.forEach((c) => cand.add(c.code));
       else broad.add(rule.id);
     }
   }
@@ -106,6 +78,84 @@ function build(program: Program, courses: Map<string, Course>, terms: Term[], op
       }
     }
   }
+  return { cand, broad, suggested };
+}
+
+/**
+ * What the fill needs from a whole catalog, small enough to send to a browser: the candidate
+ * courses, the broad credit rules, and offerings for just those courses.
+ */
+export function fillPack(program: Program, courses: Map<string, Course>, offerings: Offerings | null) {
+  const { cand, broad } = candidates(program, courses, flatten(program), []);
+  const list = [...cand].sort().map((c) => courses.get(c)!);
+  return {
+    courses: list,
+    broad: [...broad],
+    offerings: offerings && { ...offerings, courses: Object.fromEntries(list.flatMap((c) => (offerings.courses[c.code] ? [[c.code, offerings.courses[c.code]!]] : []))) },
+  };
+}
+export type FillPack = ReturnType<typeof fillPack>;
+
+export function fillRemaining(highs: Highs, program: Program, courses: Map<string, Course>, terms: Term[], options: FillOptions = {}): FillResult {
+  const cap = options.cap ?? 17;
+  const short = tooFewHours(program, courses, terms, options);
+  if (short) return { status: "infeasible", reason: short };
+  const built = build(program, courses, terms, options, new Set());
+  const res = highs.solve(built.lp, { output_flag: false, time_limit: 20, mip_abs_gap: 0.9 });
+  if (res.Status === "Optimal") return built.decode((v) => res.Columns[v]?.Primal ?? 0);
+  if (res.Status !== "Infeasible")
+    return { status: "infeasible", reason: `Couldn't find a plan in time at ${cap} hours a semester. Try raising the load or adding a semester.` };
+  return { status: "infeasible", reason: explain(highs, program, courses, terms, options) };
+}
+
+/** The quick case: the semesters left can't hold the degree's hours at this load. */
+function tooFewHours(program: Program, courses: Map<string, Course>, terms: Term[], options: FillOptions): string | null {
+  const cap = options.cap ?? 17;
+  const first = options.firstChangeable ?? 0;
+  const hours = (i: PlanItem) => (i.kind === "course" ? (courses.get(i.code)?.credits ?? 0) : i.credits);
+  let room = 0;
+  terms.forEach((t, i) => {
+    const changeable = i >= first && t.kind !== "credit";
+    room += changeable
+      ? Math.max(cap, t.items.reduce((n, it) => n + (it.kind === "course" ? hours(it) : 0), 0))
+      : t.items.reduce((n, it) => n + hours(it), 0);
+  });
+  if (room >= program.totalHours) return null;
+  return `The degree needs ${program.totalHours} hours, and the semesters left hold ${room} at ${cap} hours each. Add a semester or raise the load.`;
+}
+
+/** Find what doesn't fit by dropping one requirement area at a time (short solves, small total budget). */
+function explain(highs: Highs, program: Program, courses: Map<string, Course>, terms: Term[], options: FillOptions): string {
+  const cap = options.cap ?? 17;
+  const until = Date.now() + 6000;
+  for (const a of program.areas) {
+    if (Date.now() > until) break;
+    const { lp } = build(program, courses, terms, options, new Set([a.id]));
+    if (highs.solve(lp, { output_flag: false, time_limit: 2 }).Status === "Optimal")
+      return `${a.label} doesn't fit in the semesters left at ${cap} hours each. Add a semester or raise the load.`;
+  }
+  return `The degree doesn't fit in the semesters left at ${cap} hours each. Add a semester or raise the load.`;
+}
+
+function build(program: Program, courses: Map<string, Course>, terms: Term[], options: FillOptions, skipAreas: Set<string>) {
+  const cap = options.cap ?? 17;
+  const first = options.firstChangeable ?? 0;
+  const T = terms.length;
+  const changeable = terms.map((t, i) => i >= first && t.kind !== "credit");
+
+  const flat = flatten(program);
+
+  /* what stays put: every course item, and placeholders in terms that can't change */
+  const fixedCourse = new Map<string, number>(); // code -> term index
+  const fixedSlots: { slot: PlanSlot; term: number }[] = [];
+  terms.forEach((t, i) => {
+    for (const item of t.items) {
+      if (item.kind === "course") fixedCourse.set(item.code, i);
+      else if (!changeable[i]) fixedSlots.push({ slot: item, term: i });
+    }
+  });
+
+  const { cand, broad, suggested } = candidates(program, courses, flat, fixedCourse.keys(), options.broad);
   const C = [...cand].sort();
   const ci = new Map(C.map((c, i) => [c, i]));
   const cred = (c: string) => courses.get(c)!.credits;
@@ -139,6 +189,13 @@ function build(program: Program, courses: Map<string, Course>, terms: Term[], op
       if (at === t) bounds.push(`${x(c, t)} = 1`);
       else if (!allowed) bounds.push(`${x(c, t)} = 0`);
     }
+  }
+  // A course and its listed alternatives (e.g. C S 429 / 429H) are one course: take at most one,
+  // unless the student already placed more than one.
+  for (const { rule } of flat) {
+    if (rule.type !== "course" || !rule.alternatives?.length) continue;
+    const group = [rule.code, ...rule.alternatives].filter((c) => ci.has(c));
+    if (group.length > 1 && group.filter((c) => fixedCourse.has(c)).length <= 1) row(group.flatMap((c) => plus(xs(ci.get(c)!))), "<=", 1);
   }
   bins.add("x_dummy");
   bounds.push("x_dummy = 0");
@@ -198,10 +255,14 @@ function build(program: Program, courses: Map<string, Course>, terms: Term[], op
   const courseOwner = (code: string) => plus(xs(ci.get(code)!));
   const slotFilter = (s: PlanSlot): CourseFilter => (s.counts ? { ...s.filter, ...s.counts } : s.filter);
 
-  for (const a of program.areas) if (!skipAreas.has(a.id)) row([`+ 1 ${sat(a.rule)}`], "=", 1);
+  for (const a of program.areas) if (!skipAreas.has(a.id) && a.rule.type !== "manual") row([`+ 1 ${sat(a.rule)}`], "=", 1);
   for (const { rule, area, exclusive } of flat) {
     bins.add(sat(rule));
-    if (rule.type === "allOf") rule.rules.forEach((k) => row([`+ 1 ${sat(k)}`, `- 1 ${sat(rule)}`], ">=", 0));
+    // As in evaluate(): an advisor-approved (manual) rule is skipped inside "all of" and never
+    // counts toward "N of", so it can't be the branch the fill leans on.
+    if (rule.type === "manual") bounds.push(`${sat(rule)} = 0`);
+    if (rule.type === "allOf")
+      rule.rules.forEach((k) => k.type !== "manual" && row([`+ 1 ${sat(k)}`, `- 1 ${sat(rule)}`], ">=", 0));
     if (rule.type === "nOf") row([...plus(rule.rules.map(sat)), `- ${rule.n} ${sat(rule)}`], ">=", 0);
     if (rule.type === "course") {
       const vs = [rule.code, ...(rule.alternatives ?? [])].filter((c) => ci.has(c)).map((c) => assign(`c${ci.get(c)}`, courseOwner(c), rule, area, exclusive));
@@ -248,12 +309,20 @@ function build(program: Program, courses: Map<string, Course>, terms: Term[], op
     used.push(u);
   }
 
+  // Lower-division work early, upper-division late: a tie-break worth less than one credit hour.
+  const late = (t: number) => (T > 1 ? t / (T - 1) : 0);
+  const level = (upper: boolean | undefined, t: number) => +(0.4 * (upper ? 1 - late(t) : late(t))).toFixed(3);
   const objective = [
     ...used.map((u) => `+ 1000 ${u}`),
     ...C.flatMap((code, c) =>
-      fixedCourse.has(code) ? [] : xs(c).map((v) => `+ ${cred(code) + 0.3 - (suggested.has(code) ? 0.5 : 0)} ${v}`),
+      fixedCourse.has(code)
+        ? []
+        : xs(c).map((v, t) => `+ ${+(cred(code) + 0.3 - (suggested.has(code) ? 0.5 : 0) + level(courses.get(code)!.upperDivision, t)).toFixed(3)} ${v}`),
     ),
-    ...[...slots.values()].flat().map((v) => `+ ${SLOT_HOURS} ${v}`),
+    ...[...slots].flatMap(([rid, vs]) => {
+      const f = (flat.find((x) => x.rule.id === rid)!.rule as { filter: CourseFilter }).filter;
+      return vs.map((v, t) => `+ ${+(SLOT_HOURS + level(f.upperDivision, t)).toFixed(3)} ${v}`);
+    }),
   ];
   const lp = [
     "Minimize",

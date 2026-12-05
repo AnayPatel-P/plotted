@@ -2,7 +2,7 @@ import "server-only";
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { Course, Program, type Prereq, type Rule } from "@plotted/engine";
+import { Course, fillPack, Offerings, Program, type Prereq, type Rule } from "@plotted/engine";
 import { z } from "zod";
 
 const DATA_DIR = path.join(process.cwd(), "..", "data");
@@ -137,4 +137,19 @@ export function allCourses(school: string, year: string): Promise<Course[]> {
 /** True only for a program that exists in data/ (route params never reach file paths otherwise). */
 export async function isKnownProgram(school: string, year: string, programId: string): Promise<boolean> {
   return (await listPrograms()).some((p) => p.school === school && p.year === year && p.id === programId);
+}
+
+/** What "Fill remaining semesters" needs for one program (a few KB), fetched by the browser on idle. */
+export async function loadFillPack(school: string, year: string, programId: string) {
+  "use cache";
+  const base = `${school}/${year}`;
+  const program = Program.parse(await readJson(`${base}/programs/${programId}.json`));
+  const courses = new Map((await allCourses(school, year)).map((c) => [c.code, c]));
+  let offerings: Offerings | null = null;
+  try {
+    offerings = Offerings.parse(await readJson(`${base}/offerings.json`));
+  } catch {
+    // No offerings scraped for this catalog: the fill ignores seasons.
+  }
+  return fillPack(program, courses, offerings);
 }

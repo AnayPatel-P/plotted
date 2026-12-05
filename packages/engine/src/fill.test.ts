@@ -3,9 +3,10 @@ import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { DATA_DIR, loadOfferings, loadProgram } from "../scripts/load";
 import { evaluate } from "./evaluate";
-import { fillRemaining, type Highs } from "./fill";
+import { analyzeSchedule } from "./schedule";
+import { fillPack, fillRemaining, type Highs } from "./fill";
 import { checkPrereqs } from "./prereq";
-import type { Course, Offerings, PlanItem, Program, Term } from "./schema";
+import type { Course, Offerings, PlanItem, Program, Rule, Term } from "./schema";
 
 let highs: Highs;
 beforeAll(async () => {
@@ -55,6 +56,13 @@ function expectComplete(program: Program, courses: Map<string, Course>, terms: T
   for (const a of ev.areas) expect([a.id, a.result.status]).not.toEqual([a.id, "partial"]);
   expect(checkPrereqs(terms, courses).issues).toEqual([]);
   expect(offeringIssues(terms, offerings)).toEqual([]);
+  // what the planner's headline reads: no "graduation slips" warning
+  expect(analyzeSchedule(terms, courses).delays).toEqual([]);
+  // never a course and its alternative (e.g. C S 429 and 429H)
+  const codes = new Set(terms.flatMap((t) => t.items.flatMap((i) => (i.kind === "course" ? [i.code] : []))));
+  const walk = (r: Rule): string[][] =>
+    r.type === "course" ? [[r.code, ...(r.alternatives ?? [])]] : r.type === "allOf" || r.type === "nOf" ? r.rules.flatMap(walk) : [];
+  for (const g of program.areas.flatMap((a) => walk(a.rule))) expect([g[0], g.filter((c) => codes.has(c)).length]).not.toEqual([g[0], 2]);
   return ev;
 }
 
@@ -70,6 +78,11 @@ describe.each(MAJORS)("fillRemaining on %s %s %s", (school, year, id) => {
     const used = res.terms.filter((t) => t.kind !== "credit" && t.items.length > 0).length;
     expect(used).toBeLessThanOrEqual(semesters);
     for (const t of res.terms) expect(ev.termCredits[t.id]).toBeLessThanOrEqual(17);
+    // no padding: the degree's hours, give or take one course
+    expect(ev.totalCredits).toBeLessThanOrEqual(program.totalHours + 4);
+    // freshman fall is lower-division work
+    const upper = res.terms[0]!.items.filter((i) => (i.kind === "course" ? courses.get(i.code)?.upperDivision : i.filter.upperDivision));
+    expect(upper).toEqual([]);
   });
 
   it("never moves or removes courses a student placed (a typical sophomore)", () => {
@@ -85,6 +98,16 @@ describe.each(MAJORS)("fillRemaining on %s %s %s", (school, year, id) => {
     // only new items are reported as added
     const placed = new Set(start.flatMap((t) => t.items.map((i) => i.id)));
     expect(res.added.some((id) => placed.has(id))).toBe(false);
+  });
+
+  it("fills from the pack a browser gets (not the whole catalog) just as well", () => {
+    const pack = fillPack(program, courses, offerings);
+    const small = new Map(pack.courses.map((c) => [c.code, c]));
+    const res = fillRemaining(highs, program, small, emptyPlan(program), { offerings: pack.offerings, broad: pack.broad });
+    expect(res.status).toBe("filled");
+    if (res.status !== "filled") return;
+    expectComplete(program, small, res.terms, offerings);
+    expect(JSON.stringify(pack).length).toBeLessThan(300_000);
   });
 });
 

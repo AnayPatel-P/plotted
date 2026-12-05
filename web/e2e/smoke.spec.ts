@@ -74,7 +74,7 @@ test("start empty, then share a read-only link that opens elsewhere", async ({ p
     });
     Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
   });
-  await page.locator("header details summary").click();
+  await page.getByText("Plan ▾").click();
   await page.getByRole("button", { name: "Share a read-only link" }).click();
   const url = await page.waitForFunction(() => (window as unknown as { __shared: string }).__shared).then((h) => h.jsonValue());
   expect(url).toMatch(/\/share\/tamu\/2026-27\/tamu-daen-bs#p=1\./);

@@ -15,7 +15,8 @@ export type EventName =
   | "share_created"
   | "shared_opened"
   | "pdf_printed"
-  | "signed_in";
+  | "signed_in"
+  | "plan_filled";
 
 const ID_KEY = "plotted:anon-id";
 const FIRST_SEEN_KEY = "plotted:first-seen";
