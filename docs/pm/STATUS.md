@@ -2,9 +2,9 @@
 
 **Updated:** 2026-12-05
 **Current phase:** v2. Phase 13 (fill remaining, MILP) next; Phases 10–12 parked (D59). Live at https://plotted-cyan.vercel.app
-**Current milestone:** 13.1 engine `fillRemaining()`
+**Current milestone:** 13.2 UI (Web Worker, idle WASM prefetch, Fill action, undo)
 **Last completed:** portfolio readiness fixes (README numbers, neutral headline, em dashes), pushed 2026-12-05
-**Next up:** 13.1: turn the spike into `fillRemaining()` with tests (all 3 majors x empty / sophomore / credit-heavy)
+**Next up:** 13.2: Fill action in the planner, solver in a Web Worker, measure under 4x CPU throttle
 **Blockers / open questions:** real solve time under 4x CPU throttle (13.2; desktop 143-692 ms); beta waits until after finals
 
 ## History
@@ -27,3 +27,4 @@
 - 2026-11-17 — Visual redesign "Line Diagram" (D58): transit-diagram planner, split-flap answer board, phone strip map, new landing; a11y 0 violations, Lighthouse mobile 100.
 - 2026-12-05 — Vetted (17/25). Readiness fixes merged and pushed. Decided: Phase 13 as a browser MILP, then a 2-week beta; Phases 10–12 parked (D59, D60).
 - 2026-12-05 — 13.0 spike done: MILP optimal for all 3 majors (empty + sophomore), 0 prereq/offering issues per `evaluate()`, 143-692 ms on desktop; 1.36 MB gzipped WASM (D61).
+- 2026-12-05 — 13.1 done: `fillRemaining()` with 11 tests (3 majors from empty and as sophomores, frozen terms, AP credit, load cap, infeasible reason, placeholder replacement); 80-410 ms desktop; loads 13-17 (D62).
