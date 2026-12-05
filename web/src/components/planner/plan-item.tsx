@@ -20,6 +20,8 @@ interface Props {
   delay?: DelayWarning;
   route: RouteRole;
   highlighted: boolean;
+  /** Added by "Fill remaining" in this visit. */
+  suggested?: boolean;
   selected: boolean;
   terms: Term[];
   termId: string;
@@ -117,6 +119,9 @@ export function PlanItemChip(props: Props) {
             <span className="mt-0.5 block text-label font-semibold tracking-normal text-ink print:hidden">
               ＋ pick a course
             </span>
+          )}
+          {props.suggested && (
+            <span className="mt-0.5 block font-mono text-label whitespace-nowrap text-ink-soft print:hidden">suggested</span>
           )}
           {schedule?.critical && !delay && (
             <span

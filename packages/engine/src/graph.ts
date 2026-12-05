@@ -13,11 +13,25 @@ export interface PrereqEdge {
   concurrent: boolean;
 }
 
-function leaves(p: Prereq, out: { course: string; concurrent: boolean }[] = []) {
-  if ("course" in p) out.push({ course: p.course, concurrent: !!p.concurrent });
-  else if ("all" in p) p.all.forEach((c) => leaves(c, out));
-  else if ("any" in p) p.any.forEach((c) => leaves(c, out));
-  return out;
+type Leaf = { course: string; concurrent: boolean };
+
+/**
+ * The prerequisite courses that matter for this placement. In an "any of" group, once some
+ * branch is met in time, only the met branches count: a later copy of another alternative
+ * isn't a chain. If none is met, every branch is shown (that's the problem to see).
+ */
+function leaves(p: Prereq, met: (l: Leaf) => boolean): Leaf[] {
+  const ok = (q: Prereq): boolean =>
+    // Free-text conditions can't be checked: they never count as met, and never block an "all".
+    "course" in q
+      ? met({ course: q.course, concurrent: !!q.concurrent })
+      : "all" in q
+        ? q.all.every((c) => "text" in c || ok(c))
+        : "any" in q && q.any.some(ok);
+  if ("course" in p) return [{ course: p.course, concurrent: !!p.concurrent }];
+  if ("all" in p) return p.all.flatMap((c) => leaves(c, met));
+  if ("any" in p) return (p.any.some(ok) ? p.any.filter(ok) : p.any).flatMap((c) => leaves(c, met));
+  return [];
 }
 
 /** Edges from each planned course to the planned courses whose prerequisites it appears in. */
@@ -42,11 +56,11 @@ export function prereqEdges(terms: Term[], courses: Map<string, Course>): Prereq
       const prereq = courses.get(item.code)?.prereq;
       if (!prereq) return;
       const seen = new Set<string>();
-      for (const leaf of leaves(prereq)) {
+      const inTime = (leaf: Leaf) =>
+        (byCode.get(leaf.course) ?? []).filter((c) => c.id !== item.id && (c.term < ti || (leaf.concurrent && c.term === ti)));
+      for (const leaf of leaves(prereq, (l) => inTime(l).length > 0)) {
         // Prefer the latest planned copy that comes before (or with, if concurrent) this course.
-        const candidates = (byCode.get(leaf.course) ?? []).filter(
-          (c) => c.id !== item.id && (c.term < ti || (leaf.concurrent && c.term === ti)),
-        );
+        const candidates = inTime(leaf);
         const src = candidates.at(-1) ?? (byCode.get(leaf.course) ?? []).find((c) => c.id !== item.id);
         if (src && !seen.has(src.id)) {
           seen.add(src.id);

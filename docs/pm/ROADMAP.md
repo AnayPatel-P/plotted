@@ -161,18 +161,26 @@
 - [ ] 12.3 Sample-plan tests for CS↔Math
 **Done when:** F16 acceptance criteria pass.
 
-## Phase 13 — Fill my remaining semesters
-**Goal:** a complete, valid, editable draft in one action.
-**Demo:** a half-empty plan → "Fill remaining" → every requirement met, no prerequisite/offering warnings, ~15 hrs/term, suggested courses marked; undo restores.
-- [ ] 13.1 Engine: `fillRemaining()` scheduler (prereqs, offerings, load, only future terms, never move student-placed courses)
-- [ ] 13.2 UI: action, load setting, "suggested" marks, keep/swap, undo
-- [ ] 13.3 Tests: all 3 majors from (a) empty, (b) a typical sophomore, (c) a credit-heavy freshman
-**Done when:** F17 acceptance criteria pass; < 1 s on a mid-range phone.
+## Phase 13 — Fill my remaining semesters (MILP)
+**Goal:** a complete, valid, editable draft in one action, provably the earliest finish the rules allow.
+**Demo:** a half-empty plan → "Fill remaining" → every requirement met, no prerequisite/offering warnings, ≤ chosen load per term, suggested courses marked; undo restores.
+**Formulation:** binary x[c,t] = course c in future term t. Each course at most once; student-placed courses fixed. Requirement rules (`course`, `allOf`, `nOf`, `credits` with filters) become linear constraints on which courses are chosen. Prereq: x[c,t] ≤ Σ x[p,t'<t] for each `all` branch (`any` via an auxiliary binary). Offerings: x[c,t] = 0 in terms with a medium+ "not offered" pattern. Load: Σ hours ≤ cap per term. Objective: minimize the last used term, then total hours (no extra courses), then prefer the catalog's suggested courses.
+- [x] 13.0 Spike: formulate UT CS from empty with `highs` (WASM), solve time on desktop and a throttled phone; fallback if > 1 s (D61; phone time still to measure in 13.2)
+- [x] 13.1 Engine: `fillRemaining()` builds the model from the rule tree, solves, decodes into plan moves; never moves student-placed courses; reports infeasible with the blocking area (D62)
+- [x] 13.2 UI: action + load setting, "suggested" marks, undo; solver in a Web Worker, WASM + a per-major fill pack prefetched on idle (no hit to first load); 4x CPU throttle: ~0.4-1.0 s click to result (D63). Keep/swap = the existing remove/pick on each stop
+- [ ] 13.3 Tests: all 3 majors from (a) empty, (b) a typical sophomore, (c) a credit-heavy freshman; every result passes `evaluate()` and `checkPrereqs`; finish term ≤ the catalog's four-year plan
+- [ ] 13.4 Numbers for the README: share of plans filled, semesters vs the official four-year plan, median solve time on a phone
+**Done when:** F17 acceptance criteria pass; < 1 s on a mid-range phone; Lighthouse mobile still 100 on the planner.
 
-## Phase 14 — Ship v2
+## Phase 14 — Ship v2 + student beta (after finals)
 - [ ] Pre-beta checks: Safari/iOS, Firefox, VoiceOver; feedback link
-- [ ] Accessibility + performance re-check; e2e for new flows
-- [ ] Docs (README, About/FAQ, METRICS for new events), deploy, beta
+- [ ] Accessibility + performance re-check; e2e for new flows; `fill_used` event added to METRICS
+- [ ] Docs (README, About/FAQ), deploy
+- [ ] Beta: posts drafted for r/UTAustin, r/aggies and a TAMU contact (Anay posts), 2 weeks
+- [ ] Read METRICS: students, median time to first plan, 30-day return, fill used
+**Done when:** beta ran 2 weeks and the numbers are in STATUS. Gate: under 50 students → freeze; otherwise pick the next phase from feedback.
+
+Phases 10–12 are parked (D59) until the beta says students want them.
 
 ## Later (post-v1)
 - See PRD §13 Future add-ons (top: AP/transfer credit, auto-generate, what-if comparison)

@@ -1,0 +1,6 @@
+{
+  "url": "http://localhost:3000",
+  "start": "npm run start -- -p 3000",
+  "routes": ["/plan/ut-austin/2026-28/ut-cs-bs"],
+  "api": { "patterns": ["/api/fill-pack"] }
+}
