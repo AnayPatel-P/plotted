@@ -1,11 +1,11 @@
 # Status
 
-**Updated:** 2026-11-17
-**Current phase:** v2 — C, Phase 9 done (where you are now); Phase 10 next. v1 live at https://plotted-cyan.vercel.app
-**Current milestone:** 10.1 AP credit tables
-**Last completed:** UI craft pass (branch `ui/craft-pass`): answer line, ink roles, type scale, undo toasts
-**Next up:** merge `ui/craft-pass` to main (deploys), then Phase 10 — AP + TCCNS credit sources
-**Blockers / open questions:** TCCNS table availability (Phase 10 spike); which catalog editions to support (PRD §12)
+**Updated:** 2026-12-05
+**Current phase:** v2. Phase 13 (fill remaining, MILP) next; Phases 10–12 parked (D59). Live at https://plotted-cyan.vercel.app
+**Current milestone:** 13.0 solver spike
+**Last completed:** portfolio readiness fixes (README numbers, neutral headline, em dashes), pushed 2026-12-05
+**Next up:** 13.0 spike: UT CS from empty with highs, phone solve time
+**Blockers / open questions:** solve time on a phone (13.0); beta waits until after finals
 
 ## History
 - 2026-11-17 — Intake and elaboration; Idea Brief approved; PRD, roadmap, decisions and status written.
@@ -25,3 +25,4 @@
 - 2026-11-17 — UI craft pass (original-ui principles): answer line, ink roles, type scale, press feel, contrast/transparency modes, undo toasts.
 - 2026-11-17 — Cleared plans keep requirement placeholders; removing a picked course restores its placeholder; picker skips courses with unplanned prerequisites.
 - 2026-11-17 — Visual redesign "Line Diagram" (D58): transit-diagram planner, split-flap answer board, phone strip map, new landing; a11y 0 violations, Lighthouse mobile 100.
+- 2026-12-05 — Vetted (17/25). Readiness fixes merged and pushed. Decided: Phase 13 as a browser MILP, then a 2-week beta; Phases 10–12 parked (D59, D60).
